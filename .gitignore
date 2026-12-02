@@ -1,0 +1,55 @@
+# Build and publish outputs
+**/bin/
+**/obj/
+**/publish/
+artifacts/
+
+# Test and coverage output
+**/TestResults/
+**/coverage/
+*.coverage
+*.coveragexml
+
+# Local tooling and IDE state
+.vs/
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+appsettings.Development.json
+appsettings.*.json
+!appsettings.example.json
+secrets.json
+secrets.*.json
+Properties/PublishProfiles/
+*.publishsettings
+*.pfx
+*.p12
+*.key
+*.pem
+
+# Logs, temporary files, and generated data
+logs/
+**/logs/
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+uploads/
+**/uploads/
+*.db
+*.sqlite
+*.sqlite3
+
+# Package and dependency caches
+node_modules/
+packages/
+*.nupkg
+*.snupkg
