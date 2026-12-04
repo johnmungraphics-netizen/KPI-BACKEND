@@ -1,6 +1,8 @@
 using System.Text;
 using Kpi.Application.Auth;
+using Kpi.Application.Companies;
 using Kpi.Infrastructure.Auth;
+using Kpi.Infrastructure.Companies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
@@ -13,10 +15,41 @@ var accessSecret = builder.Configuration["JWT_SECRET"]!;
 
 builder.Services.AddSingleton(NpgsqlDataSource.Create(connectionString));
 builder.Services.AddScoped<IAuthenticationRepository, PostgresAuthenticationRepository>();
+builder.Services.AddScoped<ICompanyOnboardingRepository, PostgresCompanyOnboardingRepository>();
+builder.Services.AddScoped<IBulkUserImportRepository, PostgresBulkUserImportRepository>();
+builder.Services.AddSingleton<IEmployeeSpreadsheetReader, ExcelEmployeeSpreadsheetReader>();
 builder.Services.AddScoped<IPasswordHasher, BcryptPasswordHasher>();
 builder.Services.AddSingleton<ITokenService>(tokenService);
 builder.Services.AddScoped<AuthenticationService>();
+builder.Services.AddScoped(serviceProvider => new CompanyOnboardingService(
+    serviceProvider.GetRequiredService<ICompanyOnboardingRepository>(),
+    serviceProvider.GetRequiredService<IPasswordHasher>(),
+    builder.Configuration["DEFAULT_EMPLOYEE_PASSWORD"]));
+builder.Services.AddScoped(serviceProvider => new BulkUserImportService(
+    serviceProvider.GetRequiredService<IEmployeeSpreadsheetReader>(),
+    serviceProvider.GetRequiredService<IBulkUserImportRepository>(),
+    serviceProvider.GetRequiredService<IPasswordHasher>(),
+    builder.Configuration["DEFAULT_EMPLOYEE_PASSWORD"]));
 builder.Services.AddControllers();
+
+var allowedOrigins = new[]
+{
+    builder.Configuration["CORS_ORIGIN"],
+    builder.Configuration["FRONTEND_URL"],
+    "http://localhost:5173",
+    "http://localhost:3000"
+}.OfType<string>().Where(origin => !string.IsNullOrWhiteSpace(origin)).ToArray();
+builder.Services.AddCors(options => options.AddPolicy("LiveBackendCompatibility", policy =>
+{
+    if (allowedOrigins.Contains("*", StringComparer.Ordinal))
+        policy.SetIsOriginAllowed(_ => true);
+    else
+        policy.WithOrigins(allowedOrigins);
+
+    policy.AllowCredentials()
+        .WithMethods("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS")
+        .WithHeaders("Content-Type", "Authorization", "X-Requested-With", "x-csrf-token");
+}));
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -60,6 +93,7 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
+app.UseCors("LiveBackendCompatibility");
 app.UseAuthentication();
 app.UseMiddleware<AuthenticatedAccountMiddleware>();
 app.UseAuthorization();

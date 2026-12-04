@@ -2,47 +2,6 @@ using Kpi.Domain.Auth;
 
 namespace Kpi.Application.Auth;
 
-public interface IAuthenticationRepository
-{
-    Task<UserAccount?> FindUserForLoginAsync(string email, string payrollNumber, CancellationToken cancellationToken);
-    Task<IReadOnlyList<CompanyAccount>> GetLoginCompaniesAsync(int userId, int roleId, int fallbackCompanyId, CancellationToken cancellationToken);
-    Task<AuthenticatedAccount?> GetAuthenticatedAccountAsync(int userId, CancellationToken cancellationToken);
-    Task<bool> HasCompanyAccessAsync(int userId, int companyId, CancellationToken cancellationToken);
-    Task<bool> IsRefreshTokenActiveAsync(string tokenHash, CancellationToken cancellationToken);
-    Task StoreRefreshTokenAsync(int userId, string tokenHash, DateTime expiresAt, string? userAgent, string? ipAddress, CancellationToken cancellationToken);
-    Task RevokeRefreshTokenAsync(string tokenHash, CancellationToken cancellationToken);
-    Task<UserProfile?> GetUserProfileAsync(int userId, CancellationToken cancellationToken);
-    Task<IReadOnlyList<CompanyAccount>> GetUserCompaniesAsync(int userId, CancellationToken cancellationToken);
-    Task UpdateProfileAsync(int userId, IReadOnlyDictionary<string, object?> fields, CancellationToken cancellationToken);
-    Task<IReadOnlyDictionary<string, object?>?> GetUpdatedProfileAsync(int userId, CancellationToken cancellationToken);
-    Task<PasswordCredential?> GetPasswordCredentialAsync(int userId, CancellationToken cancellationToken);
-    Task UpdatePasswordAsync(int userId, string passwordHash, CancellationToken cancellationToken);
-}
-
-public interface IPasswordHasher
-{
-    bool Verify(string password, string passwordHash);
-    string Hash(string password);
-}
-
-public interface ITokenService
-{
-    string CreateAccessToken(int userId, int roleId, int? companyId);
-    string CreateRefreshToken(int userId, int roleId, int? companyId);
-    string CreateCsrfToken(int userId);
-    bool VerifyCsrfToken(string token, int userId);
-    bool TryReadRefreshToken(string token, out RefreshTokenClaims claims);
-    string HashToken(string token);
-    DateTime GetRefreshTokenExpiry();
-}
-
-public sealed record RefreshTokenClaims(int UserId, int RoleId, int? CompanyId);
-public sealed record LoginOutcome(UserAccount User, IReadOnlyList<CompanyAccount> Companies, int SelectedCompanyId);
-public sealed record CurrentUserOutcome(UserProfile User, IReadOnlyList<CompanyAccount> Companies);
-public sealed record IssuedTokens(string AccessToken, string RefreshToken, string CsrfToken, long ExpiresAt);
-public sealed record PasswordCredential(bool UserExists, string? PasswordHash);
-public sealed record ProfileUpdateOutcome(IReadOnlyDictionary<string, object?> User);
-
 public sealed class AuthenticationService(
     IAuthenticationRepository repository,
     IPasswordHasher passwordHasher,
@@ -274,26 +233,4 @@ public sealed class AuthenticationService(
         else if (value.Length == 9 && (value[0] == '1' || value[0] == '7')) value = "254" + value;
         return System.Text.RegularExpressions.Regex.IsMatch(value, "^254\\d{9}$") ? value : null;
     }
-}
-
-public sealed class AuthException(string message, int statusCode) : Exception(message)
-{
-    public int StatusCode { get; } = statusCode;
-}
-
-public sealed class ProfileUpdate
-{
-    public string? Signature { get; init; }
-    public bool SignatureWasSet { get; init; }
-    public string? Name { get; init; }
-    public string? Email { get; init; }
-    public int? DepartmentId { get; init; }
-    public bool DepartmentIdWasSet { get; init; }
-    public string? Position { get; init; }
-    public bool PositionWasSet { get; init; }
-    public string? NationalId { get; init; }
-    public bool NationalIdWasSet { get; init; }
-    public string? PhoneNumber { get; init; }
-    public bool PhoneNumberWasSet { get; init; }
-    public string? PayrollNumber { get; init; }
 }
